@@ -205,6 +205,47 @@ function setupGallery() {
   render();
 }
 
+function setupIconGlint() {
+  const finePointer = matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
+  let tile = null;
+  let point = null;
+  let frame = 0;
+
+  function clear() {
+    tile?.removeAttribute('data-glint');
+    tile = point = null;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+  }
+
+  function paint() {
+    frame = 0;
+    if (!tile || !point || !finePointer.matches) return;
+    const rect = tile.getBoundingClientRect();
+    if (!rect.width || !rect.height) return clear();
+    tile.style.setProperty('--glint-x', (point.x - rect.left) / rect.width * 100 + '%');
+    tile.style.setProperty('--glint-y', (point.y - rect.top) / rect.height * 100 + '%');
+    tile.setAttribute('data-glint', '');
+  }
+
+  gallery.addEventListener('pointermove', (event) => {
+    if (!finePointer.matches || event.pointerType === 'touch') return;
+    const next = event.target.closest('.icon-copy');
+    if (!next) return clear();
+    if (next !== tile) {
+      clear();
+      tile = next;
+    }
+    point = { x: event.clientX, y: event.clientY };
+    if (!frame) frame = requestAnimationFrame(paint);
+  }, { passive: true });
+  gallery.addEventListener('pointerout', (event) => {
+    if (tile?.contains(event.target) && !tile.contains(event.relatedTarget)) clear();
+  });
+  finePointer.addEventListener('change', clear);
+  window.addEventListener('blur', clear);
+}
+
 function setupIconSubscription() {
   const url = new URL('./surge-icons.json', document.baseURI).href;
   const button = document.querySelector('#copy-icon-set');
@@ -236,3 +277,4 @@ setupLanguage();
 setupTheme();
 setupIconSubscription();
 setupGallery();
+setupIconGlint();
